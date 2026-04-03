@@ -79,16 +79,26 @@ contract SpreadCloseSwapService is ISpreadCloseSwapService {
                 actualTimeWeightedNotionalToSave = 0;
                 swapTimePast = 0;
             }
+            // @dev Ensure denominator is at least 1% of tenor to prevent near-zero division
+            // that could cause uint96 overflow in SpreadStorageLibs.saveTimeWeightedNotionalForAssetAndTenor
+            uint256 denominator = tenorInSeconds - swapTimePast;
+            uint256 minDenominator = tenorInSeconds / 100;
+            if (minDenominator == 0) {
+                minDenominator = 1;
+            }
+            if (denominator < minDenominator) {
+                denominator = minDenominator;
+            }
             if (direction == 0) {
                 timeWeightedNotional.lastUpdateTimePayFixed = lastOpenSwap.openSwapTimestamp;
                 timeWeightedNotional.timeWeightedNotionalPayFixed =
                     (actualTimeWeightedNotionalToSave * tenorInSeconds) /
-                    (tenorInSeconds - swapTimePast);
+                    denominator;
             } else {
                 timeWeightedNotional.lastUpdateTimeReceiveFixed = lastOpenSwap.openSwapTimestamp;
                 timeWeightedNotional.timeWeightedNotionalReceiveFixed =
                     (actualTimeWeightedNotionalToSave * tenorInSeconds) /
-                    (tenorInSeconds - swapTimePast);
+                    denominator;
             }
         } else {
             if (direction == 0) {
